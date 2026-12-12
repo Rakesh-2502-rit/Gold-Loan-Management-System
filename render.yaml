@@ -1,0 +1,28 @@
+services:
+  - type: web
+    name: gold-loan-backend
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: DB_HOST
+        sync: false
+      - key: DB_PORT
+        value: "3306"
+      - key: DB_NAME
+        value: gold_loan_db
+      - key: DB_USERNAME
+        sync: false
+      - key: DB_PASSWORD
+        sync: false
+      - key: DB_SSL_MODE
+        value: REQUIRED
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: COOKIE_SECURE
+        value: "true"
+      - key: GOLDLOAN_LTV_PERCENTAGE
+        value: "75.00"
+      - key: GOLDLOAN_DEFAULT_INTEREST_RATE
+        value: "10.50"

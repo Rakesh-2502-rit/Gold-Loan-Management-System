@@ -1,0 +1,16 @@
+# Maven & Build artifacts
+target/
+*.war
+public/
+
+# Secrets & local environment config
+.env
+.env.local
+src/main/resources/application.properties
+
+# Eclipse / IDE metadata
+.classpath
+.project
+.settings/
+.vscode/
+*.log
