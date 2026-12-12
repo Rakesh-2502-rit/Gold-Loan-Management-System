@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AurumVault Gold Loan Management</title>
+    <script src="/js/store.js"></script>
+    <script>
+        if (window.GoldVaultStore.getAdminSession()) {
+            window.location.replace("/dashboard.html");
+        } else {
+            window.location.replace("/login.html");
+        }
+    </script>
+</head>
+<body></body>
+</html>

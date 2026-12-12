@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gold Loans | AurumVault</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+    <link href="/css/banking-theme.css" rel="stylesheet">
+</head>
+<body>
+<div id="appShell"></div>
+
+<!-- New Loan Modal -->
+<div class="modal fade" id="applyLoanModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title"><i class="bi bi-file-earmark-plus text-warning me-2"></i>New Gold Loan Application</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <form id="applyLoanForm" class="needs-validation" novalidate>
+                <div class="modal-body p-4">
+                    <div class="row g-4">
+                        <div class="col-lg-7">
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">1. Select Customer <span class="text-danger">*</span></label>
+                                <select class="form-select" id="lCust" required></select>
+                            </div>
+                            <div class="mb-3">
+                                <label class="form-label fw-semibold">2. Select Available Gold Items (Multiple Allowed) <span class="text-danger">*</span></label>
+                                <div id="lGoldList" class="border rounded-3 p-3 bg-light small">Select a customer...</div>
+                            </div>
+                            <div class="row g-3">
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold">Principal (₹) <span class="text-danger">*</span></label>
+                                    <input type="number" step="0.01" min="1" class="form-control l-calc" id="lPrincipal" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold">Rate (% p.a.) <span class="text-danger">*</span></label>
+                                    <input type="number" step="0.01" min="0" max="60" class="form-control l-calc" id="lRate" value="10.50" required>
+                                </div>
+                                <div class="col-md-4">
+                                    <label class="form-label fw-semibold">Months <span class="text-danger">*</span></label>
+                                    <input type="number" min="1" max="60" class="form-control l-calc" id="lMonths" value="12" required>
+                                </div>
+                                <div class="col-12">
+                                    <label class="form-label fw-semibold">Remarks</label>
+                                    <input type="text" class="form-control" id="lRemarks" placeholder="Underwriting note...">
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-lg-5">
+                            <div class="stat-card navy-accent p-4 h-100">
+                                <h6 class="text-warning text-uppercase fw-bold mb-3">Underwriting &amp; Simple Interest</h6>
+                                <div class="d-flex justify-content-between small mb-2"><span>Selected Gold Value</span><strong id="lSumGold">₹0.00</strong></div>
+                                <div class="d-flex justify-content-between small mb-3 pb-2 border-bottom border-secondary border-opacity-25"><span>Eligible (75% LTV)</span><strong class="text-warning" id="lSumElig">₹0.00</strong></div>
+                                <div class="d-flex justify-content-between small mb-2"><span>Principal (P)</span><strong id="lSumP">₹0.00</strong></div>
+                                <div class="d-flex justify-content-between small mb-2"><span>Simple Interest = (P×R×T)/100</span><strong class="text-info" id="lSumSI">₹0.00</strong></div>
+                                <div class="p-3 rounded-3 mt-3" style="background: rgba(212,175,55,0.16); border: 1px solid rgba(212,175,55,0.45);">
+                                    <div class="small text-warning text-uppercase fw-semibold">Total Payable</div>
+                                    <div class="fs-3 fw-bold text-white" id="lSumTotal">₹0.00</div>
+                                </div>
+                                <div id="lLtvWarn" class="alert alert-danger small mt-3 mb-0 d-none">Requested amount exceeds 75% LTV limit!</div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="modal-footer bg-light">
+                    <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-gold">Submit Loan Application</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- Loan Details / Receipt Modal -->
+<div class="modal fade" id="loanDetailModal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-xl modal-dialog-centered">
+        <div class="modal-content border-0 shadow-lg">
+            <div class="modal-header bg-dark text-white no-print">
+                <h5 class="modal-title" id="loanDetailTitle">Loan Details</h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body p-4" id="loanDetailBody"></div>
+        </div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="/js/store.js"></script>
+<script src="/js/layout.js"></script>
+<script>
+    (function () {
+        if (!window.renderBankingShell({
+            activeNav: "loans",
+            heading: "Gold Loan Portfolio",
+            subheading: "Underwrite applications, sanction loans, and track active balances (Configured LTV: 75.00%)"
+        })) return;
+
+        const applyModal = new bootstrap.Modal(document.getElementById("applyLoanModal"));
+        const detailModal = new bootstrap.Modal(document.getElementById("loanDetailModal"));
+        const urlParams = new URLSearchParams(window.location.search);
+        let initStatus = urlParams.get("status") || "ALL";
+
+        function renderList() {
+            const search = document.getElementById("qSearch") ? document.getElementById("qSearch").value : "";
+            const status = document.getElementById("qStatus") ? document.getElementById("qStatus").value : initStatus;
+            const fromD = document.getElementById("qFrom") ? document.getElementById("qFrom").value : "";
+            const toD = document.getElementById("qTo") ? document.getElementById("qTo").value : "";
+            const rows = window.GoldVaultStore.getLoans(search, status, fromD, toD);
+
+            document.getElementById("pageContent").innerHTML = `
+<div class="bank-card p-3 p-md-4 mb-4 no-print">
+    <div class="row g-3 align-items-end justify-content-between">
+        <div class="col-lg-9">
+            <form id="loanFilterForm" class="row g-2 align-items-end">
+                <div class="col-md-4">
+                    <label class="form-label small fw-semibold text-muted mb-1">Search</label>
+                    <input type="text" id="qSearch" class="form-control" value="${escapeHtml(search)}" placeholder="Loan #, Customer Name, Phone...">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold text-muted mb-1">Status</label>
+                    <select id="qStatus" class="form-select">
+                        <option value="ALL" ${status === 'ALL' ? 'selected' : ''}>All Statuses</option>
+                        <option value="PENDING" ${status === 'PENDING' ? 'selected' : ''}>PENDING</option>
+                        <option value="APPROVED" ${status === 'APPROVED' ? 'selected' : ''}>APPROVED</option>
+                        <option value="ACTIVE" ${status === 'ACTIVE' ? 'selected' : ''}>ACTIVE</option>
+                        <option value="CLOSED" ${status === 'CLOSED' ? 'selected' : ''}>CLOSED</option>
+                        <option value="REJECTED" ${status === 'REJECTED' ? 'selected' : ''}>REJECTED</option>
+                    </select>
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold text-muted mb-1">From</label>
+                    <input type="date" id="qFrom" class="form-control" value="${escapeHtml(fromD)}">
+                </div>
+                <div class="col-md-2">
+                    <label class="form-label small fw-semibold text-muted mb-1">To</label>
+                    <input type="date" id="qTo" class="form-control" value="${escapeHtml(toD)}">
+                </div>
+                <div class="col-md-2 d-flex gap-2">
+                    <button type="submit" class="btn btn-navy flex-fill">Filter</button>
+                    <button type="button" id="resetLoans" class="btn btn-outline-secondary"><i class="bi bi-arrow-clockwise"></i></button>
+                </div>
+            </form>
+        </div>
+        <div class="col-lg-3 text-lg-end">
+            <button type="button" id="openApplyBtn" class="btn btn-gold w-100"><i class="bi bi-plus-circle-fill me-1"></i> New Loan Application</button>
+        </div>
+    </div>
+</div>
+
+<div class="bank-card overflow-hidden no-print">
+    <div class="p-3 px-4 border-bottom d-flex justify-content-between align-items-center bg-white">
+        <h6 class="fw-bold mb-0"><i class="bi bi-bank text-warning me-2"></i>Loan Accounts</h6>
+        <span class="badge bg-light text-dark border">${rows.length} Account(s)</span>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-banking mb-0">
+            <thead><tr><th>Loan #</th><th>Customer</th><th>Gold Value</th><th>Principal</th><th>Interest</th><th>Total Payable</th><th>Outstanding</th><th>Status</th><th class="text-end">Actions</th></tr></thead>
+            <tbody>
+                ${rows.length === 0 ? '<tr><td colspan="9" class="text-center text-muted py-4">No loans match the filters.</td></tr>' : rows.map(l => `
+                <tr>
+                    <td><a href="#" class="fw-bold text-decoration-none manage-loan" data-id="${l.loanId}">${escapeHtml(l.loanNumber)}</a><div class="small text-muted">${escapeHtml(l.applicationDate)}</div></td>
+                    <td><div class="fw-semibold">${escapeHtml(l.customerName)}</div><small class="text-muted">${escapeHtml(l.customerCode)} · ${escapeHtml(l.customerPhone)}</small></td>
+                    <td>${window.formatINR(l.totalGoldValue)}</td>
+                    <td class="fw-semibold">${window.formatINR(l.principalAmount)}</td>
+                    <td><div>${window.formatINR(l.interestAmount)}</div><small class="text-muted">${l.interestRate}% / ${l.durationMonths}m</small></td>
+                    <td class="fw-semibold">${window.formatINR(l.totalPayable)}</td>
+                    <td class="fw-bold ${l.outstandingBalance > 0 ? 'text-danger' : 'text-success'}">${window.formatINR(l.outstandingBalance)}</td>
+                    <td><span class="badge-status status-${l.status}">${l.status}</span></td>
+                    <td class="text-end">
+                        <div class="btn-group btn-group-sm">
+                            <button class="btn btn-outline-primary manage-loan" data-id="${l.loanId}"><i class="bi bi-eye"></i> Manage</button>
+                            <button class="btn btn-outline-dark print-loan" data-id="${l.loanId}"><i class="bi bi-printer"></i></button>
+                        </div>
+                    </td>
+                </tr>`).join("")}
+            </tbody>
+        </table>
+    </div>
+</div>`;
+
+            document.getElementById("loanFilterForm").addEventListener("submit", e => { e.preventDefault(); initStatus = document.getElementById("qStatus").value; renderList(); });
+            document.getElementById("resetLoans").addEventListener("click", () => { document.getElementById("qSearch").value = ""; document.getElementById("qFrom").value = ""; document.getElementById("qTo").value = ""; initStatus = "ALL"; document.getElementById("qStatus").value = "ALL"; renderList(); });
+            document.getElementById("openApplyBtn").addEventListener("click", openApply);
+            document.querySelectorAll(".manage-loan").forEach(b => b.addEventListener("click", e => { e.preventDefault(); openDetail(b.dataset.id, false); }));
+            document.querySelectorAll(".print-loan").forEach(b => b.addEventListener("click", () => openDetail(b.dataset.id, true)));
+        }
+
+        function recalcLoan() {
+            let goldVal = 0;
+            document.querySelectorAll("#lGoldList input.lg-cb:checked").forEach(cb => { goldVal += parseFloat(cb.dataset.val) || 0; });
+            const elig = goldVal * 0.75;
+            const p = parseFloat(document.getElementById("lPrincipal").value) || 0;
+            const r = parseFloat(document.getElementById("lRate").value) || 0;
+            const m = parseInt(document.getElementById("lMonths").value, 10) || 0;
+            const si = window.GoldVaultStore.calculateSimpleInterest(p, r, m);
+            document.getElementById("lSumGold").textContent = window.formatINR(goldVal);
+            document.getElementById("lSumElig").textContent = window.formatINR(elig);
+            document.getElementById("lSumP").textContent = window.formatINR(p);
+            document.getElementById("lSumSI").textContent = window.formatINR(si);
+            document.getElementById("lSumTotal").textContent = window.formatINR(p + si);
+            document.getElementById("lLtvWarn").classList.toggle("d-none", !(p > elig + 0.001));
+        }
+
+        function loadAvailableGold(custId) {
+            const items = window.GoldVaultStore.getGoldItems("", "AVAILABLE", custId);
+            const box = document.getElementById("lGoldList");
+            if (items.length === 0) {
+                box.innerHTML = '<div class="alert alert-warning mb-0 small">No AVAILABLE gold items for this customer. Add gold in Gold Vault first.</div>';
+            } else {
+                box.innerHTML = '<div class="list-group">' + items.map(g => `
+                <label class="list-group-item d-flex justify-content-between align-items-center">
+                    <div><input class="form-check-input lg-cb me-2" type="checkbox" value="${g.goldId}" data-val="${g.estimatedValue}" checked>
+                        <strong>${escapeHtml(g.goldCode)} - ${escapeHtml(g.itemType)}</strong>
+                        <div class="small text-muted ms-4">${escapeHtml(g.description)} (${g.netWeight}g, ${g.purityCarats}K)</div>
+                    </div>
+                    <strong>${window.formatINR(g.estimatedValue)}</strong>
+                </label>`).join("") + '</div>';
+                box.querySelectorAll(".lg-cb").forEach(cb => cb.addEventListener("change", recalcLoan));
+            }
+            recalcLoan();
+        }
+
+        function openApply() {
+            const sel = document.getElementById("lCust");
+            const custs = window.GoldVaultStore.getCustomers("");
+            sel.innerHTML = custs.map(c => `<option value="${c.customerId}">${escapeHtml(c.customerCode)} - ${escapeHtml(c.fullName)} (${escapeHtml(c.phone)})</option>`).join("");
+            sel.onchange = () => loadAvailableGold(sel.value);
+            document.getElementById("applyLoanForm").reset();
+            document.getElementById("lRate").value = "10.50";
+            document.getElementById("lMonths").value = "12";
+            loadAvailableGold(sel.value);
+            applyModal.show();
+        }
+
+        document.querySelectorAll(".l-calc").forEach(el => el.addEventListener("input", recalcLoan));
+        document.getElementById("applyLoanForm").addEventListener("submit", function (e) {
+            e.preventDefault();
+            if (!this.checkValidity()) { this.classList.add("was-validated"); return; }
+            const goldIds = Array.from(document.querySelectorAll("#lGoldList input.lg-cb:checked")).map(x => Number(x.value));
+            try {
+                const created = window.GoldVaultStore.createLoan({
+                    customerId: document.getElementById("lCust").value,
+                    goldIds,
+                    principalAmount: document.getElementById("lPrincipal").value,
+                    interestRate: document.getElementById("lRate").value,
+                    durationMonths: document.getElementById("lMonths").value,
+                    remarks: document.getElementById("lRemarks").value
+                });
+                applyModal.hide();
+                window.showAlert("success", "Loan application " + created.loanNumber + " submitted (Status: PENDING).");
+                renderList();
+            } catch (err) { window.showAlert("error", err.message); }
+        });
+
+        function openDetail(loanId, printReceipt) {
+            const l = window.GoldVaultStore.getLoans("", "ALL").find(x => x.loanId === Number(loanId));
+            if (!l) return;
+            document.getElementById("loanDetailTitle").textContent = (printReceipt ? "Loan Sanction Receipt — " : "Loan Account: ") + l.loanNumber;
+
+            if (printReceipt) {
+                document.getElementById("loanDetailBody").innerHTML = `
+                    <div class="d-flex justify-content-between border-bottom pb-3 mb-3">
+                        <div><h4 class="fw-bold mb-0">AurumVault Gold Finance</h4><small class="text-muted">Official Gold Loan Sanction &amp; Collateral Receipt</small></div>
+                        <div class="text-end"><div class="fw-bold fs-5">${escapeHtml(l.loanNumber)}</div><span class="badge-status status-${l.status}">${l.status}</span></div>
+                    </div>
+                    <div class="row g-3 small mb-3">
+                        <div class="col-6"><strong>Borrower:</strong> ${escapeHtml(l.customerName)} (${escapeHtml(l.customerCode)})<br>${escapeHtml(l.customerPhone)}<br>${escapeHtml(l.customerAddress)}</div>
+                        <div class="col-6"><strong>Principal:</strong> ${window.formatINR(l.principalAmount)}<br><strong>Rate / Tenure:</strong> ${l.interestRate}% / ${l.durationMonths}m<br><strong>Simple Interest:</strong> ${window.formatINR(l.interestAmount)}<br><strong>Total Payable:</strong> ${window.formatINR(l.totalPayable)}</div>
+                    </div>
+                    <table class="table table-bordered table-sm small mb-3">
+                        <thead class="table-light"><tr><th>Gold Code</th><th>Item</th><th>Net Wt</th><th>Purity</th><th class="text-end">Value</th></tr></thead>
+                        <tbody>${l.goldItems.map(g => `<tr><td>${escapeHtml(g.goldCode)}</td><td>${escapeHtml(g.itemType)} — ${escapeHtml(g.description)}</td><td>${g.netWeight}g</td><td>${g.purityCarats}K</td><td class="text-end">${window.formatINR(g.estimatedValue)}</td></tr>`).join("")}</tbody>
+                    </table>
+                    <div class="text-end no-print"><button class="btn btn-navy" onclick="window.print()"><i class="bi bi-printer me-1"></i> Print Receipt</button></div>`;
+            } else {
+                const reps = window.GoldVaultStore.getRepayments("", "", "", l.loanId);
+                document.getElementById("loanDetailBody").innerHTML = `
+                    <div class="d-flex justify-content-between align-items-center mb-3 pb-2 border-bottom">
+                        <div><h5 class="fw-bold mb-0">${escapeHtml(l.loanNumber)} — ${escapeHtml(l.customerName)}</h5><small class="text-muted">${escapeHtml(l.customerCode)} · ${escapeHtml(l.customerPhone)}</small></div>
+                        <span class="badge-status status-${l.status} fs-6">${l.status}</span>
+                    </div>
+                    <div class="row g-2 mb-3">
+                        <div class="col-md-3"><div class="p-2 bg-light border rounded"><div class="small text-muted">Principal</div><strong>${window.formatINR(l.principalAmount)}</strong></div></div>
+                        <div class="col-md-3"><div class="p-2 bg-light border rounded"><div class="small text-muted">Simple Interest (${l.interestRate}% / ${l.durationMonths}m)</div><strong class="text-primary">${window.formatINR(l.interestAmount)}</strong></div></div>
+                        <div class="col-md-3"><div class="p-2 bg-light border rounded"><div class="small text-muted">Total Payable</div><strong>${window.formatINR(l.totalPayable)}</strong></div></div>
+                        <div class="col-md-3"><div class="p-2 border rounded" style="background:#fff8e6;"><div class="small text-muted">Outstanding</div><strong class="text-danger">${window.formatINR(l.outstandingBalance)}</strong></div></div>
+                    </div>
+                    <div class="mb-3 d-flex flex-wrap gap-2">
+                        ${l.status === 'PENDING' ? `
+                            <button class="btn btn-success btn-sm act-loan" data-act="approve">Approve &amp; Disburse (ACTIVE)</button>
+                            <button class="btn btn-outline-primary btn-sm act-loan" data-act="sanction">Sanction Only (APPROVED)</button>
+                            <button class="btn btn-outline-danger btn-sm act-loan" data-act="reject">Reject Loan</button>` : ''}
+                        ${l.status === 'APPROVED' ? `<button class="btn btn-success btn-sm act-loan" data-act="disburse">Disburse Funds (ACTIVE)</button>` : ''}
+                        ${l.status === 'ACTIVE' ? `<a href="/repayments.html?loanQuery=${encodeURIComponent(l.loanNumber)}" class="btn btn-navy btn-sm">Go to Repayment Counter</a>` : ''}
+                    </div>
+                    <h6 class="fw-bold small text-uppercase text-muted">Pledged Gold Collateral (${l.goldItems.length})</h6>
+                    <ul class="small mb-3">${l.goldItems.map(g => `<li>${escapeHtml(g.goldCode)} — ${escapeHtml(g.itemType)} (${g.netWeight}g, ${g.purityCarats}K): <strong>${window.formatINR(g.estimatedValue)}</strong> [${g.status}]</li>`).join("")}</ul>
+                    <h6 class="fw-bold small text-uppercase text-muted">Repayment History (${reps.length})</h6>
+                    <ul class="small mb-0">${reps.length ? reps.map(r => `<li>${escapeHtml(r.transactionId)} — <strong>${window.formatINR(r.amountPaid)}</strong> (${escapeHtml(r.paymentMode)}) on ${escapeHtml(r.paymentDate)}</li>`).join("") : '<li class="text-muted">No repayments yet.</li>'}</ul>`;
+
+                document.querySelectorAll(".act-loan").forEach(b => b.addEventListener("click", () => {
+                    try {
+                        window.GoldVaultStore.updateLoanStatus(l.loanId, b.dataset.act, "");
+                        detailModal.hide();
+                        window.showAlert("success", "Loan " + l.loanNumber + " updated.");
+                        renderList();
+                    } catch (err) { window.showAlert("error", err.message); }
+                }));
+            }
+            detailModal.show();
+        }
+
+        renderList();
+        if (urlParams.get("action") === "new") openApply();
+        if (urlParams.get("view")) openDetail(urlParams.get("view"), false);
+    })();
+</script>
+</body>
+</html>

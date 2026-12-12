@@ -1,7 +1,6 @@
 # Maven & Build artifacts
 target/
 *.war
-public/
 
 # Secrets & local environment config
 .env

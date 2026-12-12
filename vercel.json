@@ -1,23 +1,5 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
-  "buildCommand": "mkdir -p public && cp -r src/main/webapp/css src/main/webapp/js src/main/webapp/images public/",
   "outputDirectory": "public",
-  "rewrites": [
-    {
-      "source": "/css/:path*",
-      "destination": "/css/:path*"
-    },
-    {
-      "source": "/js/:path*",
-      "destination": "/js/:path*"
-    },
-    {
-      "source": "/images/:path*",
-      "destination": "/images/:path*"
-    },
-    {
-      "source": "/:path*",
-      "destination": "https://YOUR-RENDER-BACKEND.onrender.com/:path*"
-    }
-  ]
+  "cleanUrls": true
 }
